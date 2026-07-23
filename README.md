@@ -2,11 +2,25 @@
 
 Personalise a reference genome for CpG methylation analysis using sample variants.
 
-Methylation data distinguish methylated vs unmethylated CpGs by whether a site appears
-as `CG` or `TG`. Heterozygous SNPs at or near CpGs can mimic that signal or create
-unquantifiable genotypes. methylfix takes a reference FASTA and sample VCF, classifies
-variant–CpG interactions, and produces a modified reference with confounding positions
-masked (`N`), plus BED/TSV annotations of quantifiable CpGs.
+Short-read methylation assays (WGBS/EM-seq) typically convert unmethylated cytosines to
+thymines. Along the reference genome, CpG positions covered by reads containing
+`CG` dinucleotides are viewed as methylated, while `TG` containing reads are
+unmethylated. 
+
+Most reference CpGs are invariant, though some are impacted by genetic variation.
+For example
+
+- CpGs can exist in the reference but not a sample
+- CpGs can exist in a sample but not the reference
+- CpGs can be heterozygous, with the alternate hapltoype containing a 'confounding'
+genotype
+
+The last point reflects situations where the genotype mimics methylation e.g. `C>T`
+SNP, and is indistinguishable from sequence conversion.
+ 
+`methylfix` takes a reference FASTA and sample VCF, classifies variant–CpG interactions, 
+and produces a modified reference with confounding positions masked (`N`), in
+addition to BED/TSV annotation files of quantifiable CpGs.
 
 ## Requirements
 
