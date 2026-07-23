@@ -21,7 +21,7 @@ masked (`N`), plus BED/TSV annotations of quantifiable CpGs.
 Recommended approach is to use `poetry` to install the software.
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/black-ochre-data-labs/methylfix.git
 cd methylfix
 poetry install
 ```
@@ -36,8 +36,8 @@ eval $(poetry env activate)
 ### Pip
 
 ```bash
-git clone <repo-url>
-cd mf-refactor
+git clone https://github.com/black-ochre-data-labs/methylfix.git
+cd methylfix
 pip install .
 
 # or editable:
