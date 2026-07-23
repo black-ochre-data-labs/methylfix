@@ -22,7 +22,7 @@ Recommended approach is to use `poetry` to install the software.
 
 ```bash
 git clone <repo-url>
-cd mf-refactor
+cd methylfix
 poetry install
 ```
 
