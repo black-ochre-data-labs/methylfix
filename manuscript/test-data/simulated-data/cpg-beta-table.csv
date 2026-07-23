@@ -1,0 +1,13 @@
+scenario_id,chrom,start,end,present_hap1,present_hap2,beta_hap1,beta_hap2,should_quantify
+hom_destroy_cpg,chr1,120037,120039,False,False,NA,NA,no
+hom_create_cpg,chr1,123045,123047,True,True,1.0,1.0,yes
+het_existing_c_to_t,chr1,126131,126133,True,False,1.0,NA,no
+het_existing_c_to_a,chr1,129165,129167,True,False,1.0,NA,yes
+het_offset_c_to_g,chr1,132274,132276,True,False,1.0,NA,no
+het_offset_c_to_g,chr1,132273,132275,False,True,NA,1.0,no
+het_existing_g_to_a,chr1,135280,135282,True,False,1.0,NA,no
+het_denovo_apg,chr1,138293,138295,False,True,NA,1.0,yes
+het_denovo_gpg,chr1,141308,141310,False,True,NA,1.0,yes
+het_denovo_tpg,chr1,144310,144312,False,True,NA,1.0,no
+het_denovo_cph,chr1,147326,147328,False,True,NA,1.0,no
+consec_phased,chr1,153364,153366,True,False,1.0,NA,yes

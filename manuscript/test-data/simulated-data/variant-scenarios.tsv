@@ -1,0 +1,16 @@
+scenario_id	chrom	pos	ref	alt	gt	expected_snp_class	notes
+hom_destroy_cpg	chr1	120038	C	T	1|1	hom_sub	hom C>T at CG (…A[C]G…) destroys CpG
+hom_create_cpg	chr1	123046	T	C	1|1	hom_sub	hom T>C at TG (…A[T]G…) creates CpG
+het_existing_c_to_t	chr1	126132	C	T	0|1	confounding	het C>T at CG
+het_existing_c_to_a	chr1	129166	C	A	0|1	non-confounding	het C>A at CG (5′≠C, not offset)
+het_offset_c_to_g	chr1	132275	C	G	0|1	confounding	offset: CCG, SNP at C of CG (5′=C)
+het_existing_g_to_a	chr1	135282	G	A	0|1	confounding	het G>A at G of CG (…C[G]G…)
+het_denovo_apg	chr1	138294	A	C	0|1	non-confounding	het A>C ApG de novo
+het_denovo_gpg	chr1	141309	G	C	0|1	non-confounding	het G>C GpG de novo (5′≠C)
+het_denovo_tpg	chr1	144311	T	C	0|1	confounding	het T>C TpG de novo
+het_denovo_cph	chr1	147328	T	G	0|1	confounding	het T>G with 5′C → de novo CG
+consec_unphased_1	chr1	150359	C	T	0/1	ambiguous	unphased consecutive left (CA dyad)
+consec_unphased_2	chr1	150360	A	G	0/1	ambiguous	unphased consecutive right (CA dyad)
+consec_phased_1	chr1	153365	C	T	0|1	phased_group	phased CA: hap1=C,hap2=T
+consec_phased_2	chr1	153366	A	G	1|0	phased_group	phased CA: hap1=G,hap2=A → hap1=CG, hap2=TA
+het_ignore	chr1	156380	A	T	0|1	ignore	het A>T, no CpG involvement
