@@ -9,6 +9,7 @@ python3 build-vcf-and-haplotypes.py -i variant-scenarios.tsv
 # 2. simulate reads
 for i in {1..2}; do
     art_modern \
+        --id "hap${i}" \
         --mode wgs \
         --lc pe \
         --i-file "haplotype_${i}.fa" \
