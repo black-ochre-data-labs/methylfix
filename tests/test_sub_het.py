@@ -54,11 +54,33 @@ def test_sub_het_consecutive_nonconfounding_keeps_ref_c_writes_g(
             "alt": ["T", "G"],
             "in_cpg": [False, False],
             "classification": ["non-confounding", "non-confounding"],
+            "edit_base": [None, "G"],
         }
     )
 
     sub_het(ref_fa, _empty_het(), het_c, [CHR])
 
     seq = str(Fasta(str(ref_fa))[CHR])
+    assert seq[6:8] == "CG"
+    assert seq == "ATATATCGATATAT"
+
+
+def test_sub_het_consecutive_ref_c_alt_g_keeps_c(ref_fa: Path) -> None:
+    """Regression: C>G + A>G cis CG must keep REF C (old code wrote both ALTs → GG)."""
+    het_c = pl.DataFrame(
+        {
+            "chrom": [CHR, CHR],
+            "start": pl.Series([6, 7], dtype=pl.UInt32),
+            "end": pl.Series([7, 8], dtype=pl.UInt32),
+            "ref": ["C", "A"],
+            "alt": ["G", "G"],
+            "in_cpg": [False, False],
+            "classification": ["non-confounding", "non-confounding"],
+            "edit_base": [None, "G"],
+        }
+    )
+    sub_het(ref_fa, _empty_het(), het_c, [CHR])
+    seq = str(Fasta(str(ref_fa))[CHR])
+    # Must be CG; the pre-fix behaviour wrote GG.
     assert seq[6:8] == "CG"
     assert seq == "ATATATCGATATAT"

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import polars as pl
 
-from .constants import CLASS_SEVERITY, CONFOUNDING_DYADS
+from .constants import CLASS_SEVERITY, CONFOUNDING_DYADS, MASK_TO_N
 
 
 def classify_dyad(dyad: str) -> str:
@@ -140,38 +140,71 @@ def _stagger_snp_positions(hits: list[CpgHit], snp_positions: list[int]) -> set[
 
 
 def _classify_from_haplotypes(
-    group: pl.DataFrame, hits: list[CpgHit]
-) -> dict[int, str]:
-    """Derive per-SNP classification from discovered CpG hits."""
-    snp_positions = group.sort("start")["start"].to_list()
+    group: pl.DataFrame,
+    hits: list[CpgHit],
+    hap_a: str,
+    hap_b: str,
+    coords: list[int],
+) -> tuple[dict[int, str], dict[int, str | None]]:
+    """Per-SNP classification, FASTA edit_base (None = leave REF)"""
+    group = group.sort("start")
+    snp_positions = group["start"].to_list()
+    in_cpg = dict(zip(snp_positions, group["in_cpg"].to_list()))
+    ref_at = {int(s): r.upper() for s, r in zip(snp_positions, group["ref"].to_list())}
+    idx = {c: i for i, c in enumerate(coords)}
+
     if not hits:
-        return dict.fromkeys(snp_positions, "ignore")
+        return (
+            dict.fromkeys(snp_positions, "ignore"),
+            dict.fromkeys(snp_positions, None),
+        )
+
     stagger = _stagger_snp_positions(hits, snp_positions)
+
     snp_classes: dict[int, str] = {}
+    edits: dict[int, str | None] = {}
     for pos in snp_positions:
         if pos in stagger:
             snp_classes[pos] = "confounding"
+            edits[pos] = "N"
             continue
-        touched = [h.classification for h in hits if _cpg_touches_snp(h, pos)]
-        snp_classes[pos] = worst_class(*touched) if touched else "ignore"
-    return snp_classes
+
+        touching = [h for h in hits if _cpg_touches_snp(h, pos)]
+        cls = (
+            worst_class(*(h.classification for h in touching)) if touching else "ignore"
+        )
+
+        snp_classes[pos] = cls
+        if cls in MASK_TO_N:
+            edits[pos] = "N"
+        elif cls != "non-confounding" or in_cpg.get(pos, False):
+            edits[pos] = None
+        else:
+            hap = touching[0].hap
+            allele = hap_a[idx[pos]] if hap == "A" else hap_b[idx[pos]]
+            edits[pos] = None if allele == ref_at[pos] else allele
+    return snp_classes, edits
 
 
 def _evaluate_assignment(
     group: pl.DataFrame,
-) -> tuple[dict[int, str], list[CpgHit]]:
-    """Run haplotype build + CpG discovery + SNP derivation for one phased group."""
+) -> tuple[dict[int, str], list[CpgHit], dict[int, str | None]]:
+    """Build haplotypes, find CpGs, classify SNP and make edit_base."""
     hap_a, hap_b, coords, chrom = build_haplotypes(group)
     hits = discover_cpgs(hap_a, hap_b, coords, chrom)
-    return _classify_from_haplotypes(group, hits), hits
+    snp_classes, edits = _classify_from_haplotypes(
+        group, hits, hap_a, hap_b, coords
+    )
+    return snp_classes, hits, edits
 
 
 def classify_group_phased(
     group: pl.DataFrame,
-) -> tuple[dict[int, str], list[CpgHit]]:
-    """Classify one phased consecutive group. Returns (snp_pos → class, cpg hits)."""
+) -> tuple[dict[int, str], list[CpgHit], dict[int, str | None]]:
+    """Classify one phased consecutive group."""
     if not group["group_phased"][0]:
         raise ValueError("classify_group_phased requires group_phased=True")
+
     return _evaluate_assignment(group)
 
 
@@ -184,8 +217,10 @@ def _record_unphased_cpg(
     touch: list[int],
 ) -> None:
     key = (c_pos, c_pos + 2)
+
     if key in cpg_by_coord:
         return
+
     cpg_by_coord[key] = CpgHit(
         chrom=chrom,
         start=c_pos,
@@ -194,14 +229,14 @@ def _record_unphased_cpg(
         opposite_dyad="",
         classification=cls,
     )
+
     for pos in touch:
         snp_touches[pos].append(cls)
 
-
 def classify_group_unphased(
     group: pl.DataFrame,
-) -> tuple[dict[int, str], list[CpgHit]]:
-    """Classify one unphased consecutive group via local dyad evaluation."""
+) -> tuple[dict[int, str], list[CpgHit], dict[int, str | None]]:
+    """Classify one unphased consecutive group via local dinucleotide evaluation."""
     if group["group_phased"][0]:
         raise ValueError("classify_group_unphased requires group_phased=False")
 
@@ -209,7 +244,11 @@ def classify_group_unphased(
     chrom = group["chrom"][0]
     global_5 = group["five_prime"][0].upper()
     global_3 = group["three_prime"][-1].upper()
-
+    in_cpg = dict(zip(group["start"].to_list(), group["in_cpg"].to_list()))
+    ref_at = {
+        int(s): r.upper()
+        for s, r in zip(group["start"].to_list(), group["ref"].to_list())
+    }
     rows = [
         (int(s), r.upper(), a.upper())
         for s, r, a in zip(
@@ -218,16 +257,15 @@ def classify_group_unphased(
             group["alt"].to_list(),
         )
     ]
-
     n = len(rows)
     snp_positions = [r[0] for r in rows]
+
     snp_touches: dict[int, list[str]] = {pos: [] for pos in snp_positions}
     cpg_by_coord: dict[tuple[int, int], CpgHit] = {}
-
     for i, (pos, ref, alt) in enumerate(rows):
         het = {ref, alt}
 
-        # Left dyad (i-1, i)
+        # Left CpG dyad (i-1, i)
         if i == 0:
             if global_5 == "C" and "G" in het:
                 other = ref if alt == "G" else alt
@@ -279,6 +317,7 @@ def classify_group_unphased(
 
     cpg_hits = list(cpg_by_coord.values())
 
+    # Iterate over current and current + 1 haplotypes, workout offset
     offset: set[int] = set()
     for j, ha in enumerate(cpg_hits):
         for hb in cpg_hits[j + 1 :]:
@@ -289,12 +328,29 @@ def classify_group_unphased(
                 offset.update(p for p in snp_positions if lo <= p < hi)
 
     snp_classes: dict[int, str] = {}
+    edits: dict[int, str | None] = {}
     for pos in snp_positions:
         if pos in offset:
-            snp_classes[pos] = "confounding"
+            # NOTE: Executive decision to make the SNP "confounding"
+            # The CpGs associated to the SNP can have their own classifications
+            # independent of the SNP.
+            cls = "confounding"
         elif snp_touches[pos]:
-            snp_classes[pos] = worst_class(*snp_touches[pos])
+            cls = worst_class(*snp_touches[pos])
         else:
-            snp_classes[pos] = "ignore"
+            cls = "ignore"
 
-    return snp_classes, cpg_hits
+        # use the classification value to update the edit vector
+        snp_classes[pos] = cls
+        if cls in MASK_TO_N:
+            edits[pos] = "N"
+        elif cls != "non-confounding" or in_cpg.get(pos, False):
+            edits[pos] = None
+        else:
+            desired = next(
+                "C" if pos == h.start else "G"
+                for h in cpg_hits
+                if pos == h.start or pos == h.end - 1
+            )
+            edits[pos] = None if desired == ref_at[pos] else desired
+    return snp_classes, cpg_hits, edits

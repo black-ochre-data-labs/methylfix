@@ -16,13 +16,29 @@ from methylfix.snps_consecutive import (
 
 def _unphased_group(rows: list[dict], chrom: str = "chr1") -> pl.DataFrame:
     return pl.DataFrame(
-        [{**r, "chrom": chrom, "group_phased": False} for r in rows]
+        [
+            {
+                **r,
+                "chrom": chrom,
+                "group_phased": False,
+                "in_cpg": r.get("in_cpg", False),
+            }
+            for r in rows
+        ]
     ).sort("start")
 
 
 def _phased_group(rows: list[dict], chrom: str = "chr1") -> pl.DataFrame:
     return pl.DataFrame(
-        [{**r, "chrom": chrom, "group_phased": True} for r in rows]
+        [
+            {
+                **r,
+                "chrom": chrom,
+                "group_phased": True,
+                "in_cpg": r.get("in_cpg", False),
+            }
+            for r in rows
+        ]
     ).sort("start")
 
 
@@ -127,15 +143,16 @@ def test_unphased_snp_snp_ambiguous():
             },
         ]
     )
-    snp_classes, hits = classify_group_unphased(group)
+    snp_classes, hits, edits = classify_group_unphased(group)
     assert snp_classes == {10: "ambiguous", 11: "ambiguous"}
+    assert edits == {10: "N", 11: "N"}
     assert len(hits) == 1
     assert hits[0].classification == "ambiguous"
     assert _cpg_coords(hits) == [(10, 12)]
 
 
 def test_unphased_global_flank_confounding():
-    """Invariant 5′ C + het forming CG → classified via opposite dyad (CT → confounding)."""
+    """Invariant 5′ C + het forming CG → classified via opposite dinuc (CT > confounding)."""
     group = _unphased_group(
         [
             {
@@ -147,8 +164,9 @@ def test_unphased_global_flank_confounding():
             },
         ]
     )
-    snp_classes, hits = classify_group_unphased(group)
+    snp_classes, hits, edits = classify_group_unphased(group)
     assert snp_classes == {10: "confounding"}
+    assert edits == {10: "N"}
     assert hits[0].classification == "confounding"
     assert _cpg_coords(hits) == [(9, 11)]
 
@@ -166,8 +184,9 @@ def test_unphased_global_flank_non_confounding():
             },
         ]
     )
-    snp_classes, hits = classify_group_unphased(group)
+    snp_classes, hits, edits = classify_group_unphased(group)
     assert snp_classes == {10: "non-confounding"}
+    assert edits == {10: "C"}
     assert hits[0].classification == "non-confounding"
     assert _cpg_coords(hits) == [(10, 12)]
 
@@ -185,8 +204,9 @@ def test_unphased_no_cg_possible():
             },
         ]
     )
-    snp_classes, hits = classify_group_unphased(group)
+    snp_classes, hits, edits = classify_group_unphased(group)
     assert snp_classes == {10: "ignore"}
+    assert edits == {10: None}
     assert hits == []
 
 
@@ -210,8 +230,9 @@ def test_unphased_flank_cpg_overlaps_snp_snp_ambiguous():
             },
         ]
     )
-    snp_classes, hits = classify_group_unphased(group)
+    snp_classes, hits, edits = classify_group_unphased(group)
     assert snp_classes == {10: "confounding", 11: "ambiguous"}
+    assert edits == {10: "N", 11: "N"}
     assert _cpg_coords(hits) == [(9, 11), (10, 12)]
     assert {h.classification for h in hits} == {"confounding", "ambiguous"}
 
@@ -243,8 +264,9 @@ def test_unphased_three_snp_middle_ambiguous():
             },
         ]
     )
-    snp_classes, hits = classify_group_unphased(group)
+    snp_classes, hits, edits = classify_group_unphased(group)
     assert snp_classes == {10: "ambiguous", 11: "ambiguous", 12: "ignore"}
+    assert edits == {10: "N", 11: "N", 12: None}
     assert len(hits) == 1
     assert hits[0].classification == "ambiguous"
 
@@ -276,8 +298,9 @@ def test_unphased_three_snp_overlapping_ambiguous_offset():
             },
         ]
     )
-    snp_classes, hits = classify_group_unphased(group)
+    snp_classes, hits, edits = classify_group_unphased(group)
     assert snp_classes[11] == "confounding"
+    assert edits[11] == "N"
     assert _cpg_coords(hits) == [(10, 12), (11, 13)]
 
 
@@ -324,9 +347,10 @@ def test_phased_no_cpg_in_haplotypes():
             },
         ]
     )
-    snp_classes, hits = classify_group_phased(group)
+    snp_classes, hits, edits = classify_group_phased(group)
     assert hits == []
     assert snp_classes == {10: "ignore", 11: "ignore"}
+    assert edits == {10: None, 11: None}
 
 
 def test_phased_confounding_via_opposite_dyad():
@@ -343,10 +367,11 @@ def test_phased_confounding_via_opposite_dyad():
             },
         ]
     )
-    snp_classes, hits = classify_group_phased(group)
+    snp_classes, hits, edits = classify_group_phased(group)
     assert hits[0].classification == "confounding"
     assert hits[0].opposite_dyad == "TG"
     assert snp_classes[10] == "confounding"
+    assert edits == {10: "N"}
 
 
 def test_phased_non_confounding_dph():
@@ -363,9 +388,10 @@ def test_phased_non_confounding_dph():
             },
         ]
     )
-    snp_classes, hits = classify_group_phased(group)
+    snp_classes, hits, edits = classify_group_phased(group)
     assert hits[0].classification == "non-confounding"
     assert snp_classes[10] == "non-confounding"
+    assert edits == {10: "C"}
 
 
 def test_phased_stagger_overlap():
@@ -382,7 +408,7 @@ def test_phased_stagger_overlap():
             },
         ]
     )
-    snp_classes, hits = classify_group_phased(group)
+    snp_classes, hits, edits = classify_group_phased(group)
     assert len(hits) == 2
     assert snp_classes[10] == "confounding"
 
@@ -394,6 +420,38 @@ def test_phased_rejects_unphased_group():
     )
     with pytest.raises(ValueError, match="group_phased=True"):
         classify_group_phased(group)
+
+
+def test_phased_edit_base_keeps_ref_c_when_alt_is_also_g():
+    """CG from C>G + A>G must keep REF C (not write both ALTs as was done previously)."""
+    # Testing against a previous bug - ALT would be written even if REF should be
+    # kept.
+    #   - edit_base must be haplotype-aware: None at C, "G" at A — not {G, G}.
+    group = _phased_group(
+        [
+            {
+                "start": 10,
+                "ref": "C",
+                "alt": "G",
+                "five_prime": "T",
+                "three_prime": "A",
+                "GT": "0|1",
+            },
+            {
+                "start": 11,
+                "ref": "A",
+                "alt": "G",
+                "five_prime": "C",
+                "three_prime": "T",
+                "GT": "1|0",
+            },
+        ]
+    )
+    snp_classes, hits, edits = classify_group_phased(group)
+    assert snp_classes == {10: "non-confounding", 11: "non-confounding"}
+    assert edits == {10: None, 11: "G"}
+    assert len(hits) == 1
+    assert hits[0].classification == "non-confounding"
 
 
 # --- build_haplotypes / discover_cpgs ---

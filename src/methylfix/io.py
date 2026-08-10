@@ -355,28 +355,35 @@ def sub_het(
     chromosomes: list[str],
 ) -> None:
     """
-    Substitute 'non-confounding'
+    Substitute heterozygous SNPs (standalone or consecutive) into the reference
+    ``modified`` reference genome.
     """
     # Format SNP dataframes to key columns
-    col_keys = ["chrom", "start", "end", "ref", "alt", "in_cpg", "classification"]
-    het, het_c = [df.select(col_keys) for df in [snps_het, snps_het_c]]
-    snps = pl.concat([het, het_c]).with_columns(
-        pl.col("chrom").cast(pl.Enum(chromosomes))
-    )
+    col_keys = ["chrom", "start", "end", "ref", "alt", "in_cpg", "classification", "edit_base"]
 
-    # Only need to edit 'confounding' (N) and 'non-confounding' where 'in_cpg == False'
-    to_edit = snps.filter(
-        pl.col("classification").is_in(list(MASK_TO_N))
-        | (
+    # Need to add 'edit_base' column to standalone hets (only computed for c_hets)
+    het = snps_het.select(col_keys[:-1]).with_columns(
+        pl.when(pl.col("classification").is_in(list(MASK_TO_N)))
+        .then(pl.lit("N"))
+        .when(
             (pl.col("classification") == "non-confounding")
             & ~pl.col("in_cpg").fill_null(False)
             & pl.col("alt").str.to_uppercase().is_in(["C", "G"])
         )
-    ).with_columns(
-        pl.when(pl.col("classification").is_in(list(MASK_TO_N)))
-        .then(pl.lit("N"))
-        .otherwise(pl.col("alt"))
-        .alias("new_base")
+        .then(pl.col("alt").str.to_uppercase())
+        .otherwise(None)
+        .alias("edit_base")
+    )
+
+    het_c = snps_het_c.select(col_keys)
+
+    snps = pl.concat([het, het_c]).with_columns(
+        pl.col("chrom").cast(pl.Enum(chromosomes))
+    )
+
+
+    to_edit = snps.filter(pl.col("edit_base").is_not_null()).with_columns(
+        pl.col("edit_base").alias("new_base")
     )
 
     if to_edit.is_empty():

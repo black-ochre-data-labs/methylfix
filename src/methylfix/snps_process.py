@@ -5,7 +5,7 @@ from pathlib import Path
 import polars as pl
 from loguru import logger
 
-from .classification import classify_het_cpgs, classify_snps
+from .classification import classify_het, classify_het_cpgs
 from .constants import CONSEC_CPG_HIT_SCHEMA, CONSEC_SNP_CLASS_SCHEMA, HET_CLASSES
 from .cpg import denovo_cpg_coords, populate_cpg_forming_info
 from .overlap import snps_in_cpg
@@ -16,10 +16,6 @@ from .snps_consecutive import (
     classify_group_unphased,
     offset_cpg_coords,
 )
-
-# TODO:
-#   - process_hom
-#       * Annotate CpGs in 'intermediate' with classification/impact in
 
 
 def process_hom(snps: pl.DataFrame, cpgs: tuple[pl.DataFrame, pl.DataFrame]):
@@ -75,7 +71,7 @@ def process_het(
     snps = populate_cpg_forming_info(snps)
 
     # Classify het SNPs
-    snps = classify_snps(snps, "het")
+    snps = classify_het(snps)
 
     # Get location of de novo CpGs formed by het SNPs
     denovo_cpg_df = denovo_cpg_coords(snps)
@@ -104,13 +100,18 @@ def process_consecutive_het(
         group_id = group_id[0]
 
         if group["group_phased"][0]:
-            snp_classes, hits = classify_group_phased(group)
+            snp_classes, hits, edits = classify_group_phased(group)
         else:
-            snp_classes, hits = classify_group_unphased(group)
+            snp_classes, hits, edits = classify_group_unphased(group)
 
         for pos, cls in snp_classes.items():
             snp_class_rows.append(
-                {"group": group_id, "start": pos, "classification": cls}
+                {
+                    "group": group_id,
+                    "start": pos,
+                    "classification": cls,
+                    "edit_base": edits[pos],
+                }
             )
 
         offset_keys = offset_cpg_coords(hits)
