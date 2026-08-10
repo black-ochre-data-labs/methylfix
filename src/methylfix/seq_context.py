@@ -18,6 +18,7 @@ def _gather(arr: np.ndarray, idx: np.ndarray) -> list[str | None]:
 
 
 def add_flanking(snps: pl.DataFrame, mod_ref_file: Path) -> pl.DataFrame:
+    """Get genotypes of bases flanking SNPs."""
     if snps.is_empty():
         return snps
 

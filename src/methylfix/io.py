@@ -12,6 +12,7 @@ from .constants import MASK_TO_N
 
 
 def check_file(file: Path):
+    """File exists and size > 0b?"""
     if not file.exists():
         raise FileNotFoundError(f"File not found {file}")
 
@@ -20,25 +21,25 @@ def check_file(file: Path):
 
 
 def check_outdir(directory: Path):
-    """Create output directory if it doesn't already exist"""
+    """Create output directory if it doesn't already exist."""
     directory.mkdir(parents=True, exist_ok=True)
 
 
 def check_vcf_idx(file: Path):
-    """Check VCF file has an accompanying index file"""
+    """Check VCF file has an accompanying index file."""
     file_index = (Path(str(file) + ext) for ext in (".tbi", ".csi"))
     if not any(p.exists() for p in file_index):
         raise FileNotFoundError(f"No index for {file}")
 
 
 def check_cpg_bed(file: Path):
-    """Check CpG BED file exists in same directory as reference FASTA"""
+    """Check CpG BED file exists in same directory as reference FASTA."""
     bed_file = file.with_suffix(".cpg.bed")
     check_file(bed_file)
 
 
 def check_reference(file: Path):
-    """Check reference FASTA exists and is not empty"""
+    """Check reference FASTA exists and is not empty."""
     check_file(file)
 
 
@@ -77,7 +78,7 @@ def check_vcf(file: Path, sample: str | None):
 def check_input_files(
     ref: Path, vcf: Path, sample: str | None, prefix: str, outdir: Path
 ):
-    """Wraps file checks above"""
+    """Wraps file checks."""
     check_outdir(outdir)
     check_cpg_bed(ref)
     check_reference(ref)
@@ -98,14 +99,14 @@ def dedup_chromosome_list(contigs: list[str]) -> list[str]:
 
 
 def chromosome_string_to_list(chromosomes: str) -> list[str]:
-    """Convert comma separated string to list"""
+    """Convert comma separated string to list."""
     return dedup_chromosome_list(
         [c.strip() for c in chromosomes.split(",") if c.strip()]
     )
 
 
 def chromosome_file_to_list(path: Path) -> list[str]:
-    """Parse chromosome file. One chromosome per line."""
+    """Parse chromosome file. Expects one chromosome per line."""
     lines = path.read_text().splitlines()
     ids: list[str] = []
     for line in lines:
@@ -129,7 +130,7 @@ def get_chromosomes_in_vcf(file: Path):
 
 def format_chromosomes(
     ref: Fasta, vcf: Path, chromosomes_file: Path | None, chromosomes: str | None
-):
+) -> list[str]:
     """Parse chromosome identifiers from CLI. Check chromosome identifiers exist
     in reference genome."""
     if chromosomes_file is not None and chromosomes:
@@ -160,17 +161,17 @@ def format_chromosomes(
     return chroms
 
 
-def load_reference(ref: Path):
+def load_reference(ref: Path) -> Fasta:
     """Load reference genome as ``Fasta`` object with required chromosomes."""
+    ref = Fasta(ref)
     logger.info("[load_reference] OK")
-    return Fasta(ref)
+    return ref
 
 
-def load_cpg_bed(ref: Path, chromosomes: list[str]):
+def load_cpg_bed(ref: Path, chromosomes: list[str]) -> pl.DataFrame:
     """
     Load CpG BED file.
     """
-    logger.info("[load_cpg_bed] OK")
     bed_file = ref.with_suffix(".cpg.bed")
 
     bed = (
@@ -185,16 +186,19 @@ def load_cpg_bed(ref: Path, chromosomes: list[str]):
     )
 
     bed.config_meta.set(coordinate_system_zero_based=True)
+    logger.info("[load_cpg_bed] OK")
     return bed
 
 
-def count_vcf_records(vcf: Path, chromosomes: list[str]) -> int:
-    lf = pb.scan_vcf(str(vcf)).filter(pl.col("chrom").is_in(chromosomes))
-    return lf.select(pl.len()).collect().item()
+# def count_vcf_records(vcf: Path, chromosomes: list[str]) -> int:
+#     """NOTE: Count number of SNPs, but requires parsing VCF again. Too much overhead"""
+#     lf = pb.scan_vcf(str(vcf)).filter(pl.col("chrom").is_in(chromosomes))
+#     return lf.select(pl.len()).collect().item()
 
 
-def vcf_to_polars(vcf: str, sample: str | None, chromosomes: list[str]):
+def vcf_to_polars(vcf: str, sample: str | None, chromosomes: list[str]) -> pl.DataFrame:
     scan_kwargs = dict(info_fields=[], format_fields=["GT"])
+
     if sample is not None:
         scan_kwargs["samples"] = [sample]
 
@@ -225,13 +229,16 @@ def vcf_to_polars(vcf: str, sample: str | None, chromosomes: list[str]):
     )
 
 
-def load_vcf(vcf, sample: str | None, chromosomes: list[str]):
+def load_vcf(vcf, sample: str | None, chromosomes: list[str]) -> pl.DataFrame:
+    """Load user provided VCF file."""
     dat = vcf_to_polars(vcf=str(vcf), chromosomes=chromosomes, sample=sample)
     logger.info("[load_vcf] OK")
     return dat
 
 
 def copy_fasta(src: Path, dest: Path, chromosomes: list[str]):
+    """Copy reference FASTA to output directory. Subsets for chromosomes
+    in the process using ``samtools faidx``."""
     with open(dest, "w") as fout:
         subprocess.run(
             ["samtools", "faidx", str(src), *chromosomes],
@@ -250,9 +257,11 @@ def _wrap_bytes(arr: np.ndarray, width: int) -> bytes:
         rows = arr[: full * width].reshape(full, width)
         newline = np.full((full, 1), 0x0A, dtype=np.uint8)  # b"\n"
         chunks.append(np.hstack([rows, newline]).tobytes())
+
     rest = arr[full * width :]
     if rest.size:
         chunks.append(rest.tobytes() + b"\n")
+
     return b"".join(chunks)
 
 
@@ -272,8 +281,8 @@ def sub_hom(
     ``scan_vcf(..., use_zero_based=True)``), so the sequence length never changes
     and edits are a simple scatter assignment.
     """
-    # Bulk-extract edits per chromosome from polars: positions + ALT/REF byte codes.
-    # The three arrays stay row-aligned because they're pulled from the same subframe.
+
+    # Bulk-extract edits per chromosome from polars (positions + ALT/REF byte codes).
     edits: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
     for (chrom,), sub in snps.group_by(["chrom"]):
         pos = sub.get_column("start").to_numpy()
@@ -437,8 +446,8 @@ def sub_het(
 
 def write_cpg_tsv(cpgs: tuple[pl.DataFrame, ...], prefix: str, outdir: Path):
     """
-    Write TSV file of all CpGs. Zero-based half-open coordinates. BED file with
-    extra columns.
+    Write TSV file of all CpGs. Zero-based half-open coordinates. Ostensibly a 
+    BED file with extra columns.
     """
     out = outdir / f"{prefix}.all_cpgs.tsv.gz"
     cpgs[0].write_csv(out, compression="gzip", include_header=True, separator="\t")
@@ -449,6 +458,7 @@ def _exclude_unquantifiable_offset(cpgs_df: pl.DataFrame) -> pl.DataFrame:
     """Drop offset CpGs classified non-confounding from quantifiable BED exports."""
     if "offset_cpg" not in cpgs_df.columns:
         return cpgs_df
+
     return cpgs_df.filter(
         ~(pl.col("offset_cpg") & (pl.col("classification") == "non-confounding"))
     )

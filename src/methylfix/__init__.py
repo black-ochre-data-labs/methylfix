@@ -90,13 +90,6 @@ def vcf_options(func):
             required=False,
             type=str,
         ),
-        # click.option(
-        #     "-t",
-        #     "--threads",
-        #     help="Number of threads.",
-        #     default=1,
-        #     show_default=True,
-        # ),
     ]
     for option in reversed(options):
         func = option(func)
@@ -113,7 +106,6 @@ def main_cli():
 
 @main_cli.command()
 @reference_options
-# @common_options
 @click.help_option("-h", "--help")
 def index(reference):
     """Index CpG locations"""
@@ -133,7 +125,6 @@ def index(reference):
 @reference_options
 @vcf_options
 @run_options
-# @common_options
 @click.help_option("-h", "--help")
 def run(
     reference,
@@ -143,9 +134,6 @@ def run(
     sample,
     outdir,
     prefix,
-    # threads,
-    # lenient,
-    # force,
 ):
     """Run methylfix pipeline."""
     # Configure logging

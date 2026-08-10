@@ -29,7 +29,7 @@ def partition_variants(snps: pl.DataFrame):
         .drop(["_gt_norm", "_is_break", "_run_id", "_run_size"])
     )
 
-    # 3) Non-consecutive hets: runs of exactly 1 (no adjacent het neighbour)
+    # standalone hets (normal SNPs)
     het = het.filter(pl.col("_run_size") == 1).drop(
         ["_gt_norm", "_is_break", "_run_id", "_run_size"]
     )

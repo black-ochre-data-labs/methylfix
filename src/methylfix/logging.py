@@ -5,10 +5,11 @@ from loguru import logger
 
 
 def configure_logging(file: Path | None):
+    """Custom logging."""
     logger.remove()
     logger.configure(
         patcher=lambda record: record["extra"].update(
-            loc=f"{record['name']}:{record['function']}:{record['line']}"
+            loc=f"{record['name']}:{record['function']}"
         )
     )
     logger.add(
@@ -16,7 +17,7 @@ def configure_logging(file: Path | None):
         format=(
             "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
             "<level>{level: <8}</level> | "
-            "<cyan>{extra[loc]: <45}</cyan> - "
+            "<cyan>{extra[loc]: <48}</cyan> "
             "<level>{message}</level>"
         ),
     )

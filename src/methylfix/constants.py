@@ -1,3 +1,5 @@
+"""Constants used throught the software"""
+
 import polars as pl
 
 HET_CLASSES = pl.Enum(
@@ -30,6 +32,14 @@ CONSEC_SNP_CLASS_SCHEMA = {
     "group": pl.UInt32,
     "start": pl.UInt32,
     "classification": HET_CLASSES,
+    "edit_base": pl.String,
 }
 
-# CHROMOSOMES = [f"chr{c}" for c in range(1, 23)] + ["chrX", "chrY"]
+CPG_IMPACT_COLS = [
+    "chrom",
+    "start",
+    "end",
+    "classification",
+    "de_novo",
+    "offset_cpg",
+]

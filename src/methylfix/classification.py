@@ -1,4 +1,4 @@
-"""Functions responsible for SNP and CpG classification"""
+"""Functions responsible for het SNP and CpG classification"""
 
 import polars as pl
 from loguru import logger
@@ -7,7 +7,7 @@ from .constants import HET_CLASSES
 
 
 def classify_het(snps: pl.DataFrame) -> pl.DataFrame:
-    """Classify heterozygous (0/1, 0|1) SNPs"""
+    """Classify heterozygous (0/1, 0|1, etc...) SNPs"""
     ref = pl.col("ref").str.to_uppercase()
     alt = pl.col("alt").str.to_uppercase()
     five = pl.col("five_prime").str.to_uppercase()
@@ -117,14 +117,3 @@ def classify_het_cpgs(snps: pl.DataFrame, denovo: pl.DataFrame) -> pl.DataFrame:
 
     logger.info("[annotate_het_cpgs] OK")
     return out
-
-
-def classify_snps(snps: pl.DataFrame, source: str):
-    """Entrypoint for classifying SNPs"""
-
-    if source == "het":
-        return classify_het(snps)
-    if source == "consecutive":
-        return pl.DataFrame()
-    else:
-        raise Exception("Huh?")

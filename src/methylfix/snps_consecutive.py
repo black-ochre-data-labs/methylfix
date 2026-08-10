@@ -42,6 +42,7 @@ def add_consecutive_metadata(snps: pl.DataFrame) -> pl.DataFrame:
 
 @dataclass(frozen=True)
 class CpgHit:
+    """Simple object to store CpG information"""
     chrom: str
     start: int  # 0-based, C position
     end: int  # half-open, past G
@@ -51,6 +52,7 @@ class CpgHit:
 
 
 def offset_cpg_coords(hits: list[CpgHit]) -> set[tuple[int, int]]:
+    """Get coordinates of offset CpGs."""
     offset: set[tuple[int, int]] = set()
     for j, ha in enumerate(hits):
         for hb in hits[j + 1 :]:
@@ -63,6 +65,7 @@ def offset_cpg_coords(hits: list[CpgHit]) -> set[tuple[int, int]]:
 
 
 def _phased_alleles(ref: str, alt: str, gt: str) -> tuple[str, str]:
+    """Split phased genotype strings on ``|`` separator returning ``a1`` and ``a2``."""
     a0, a1 = gt.split("|")
     alleles = (ref.upper(), alt.upper())
     return alleles[int(a0)], alleles[int(a1)]
@@ -80,6 +83,7 @@ def build_haplotypes(group: pl.DataFrame) -> tuple[str, str, list[int], str]:
     hap_a_chars: list[str] = [five]
     hap_b_chars: list[str] = [five]
     coords = [starts[0] - 1]
+
     for i, (ref, alt) in enumerate(zip(refs, alts)):
         gt = group["GT"][i]
         if "|" not in gt:
@@ -97,7 +101,7 @@ def build_haplotypes(group: pl.DataFrame) -> tuple[str, str, list[int], str]:
 def discover_cpgs(
     hap_a: str, hap_b: str, coords: list[int], chrom: str
 ) -> list[CpgHit]:
-
+    """Find CpG positions in constructed haplotype strings."""
     if not (len(hap_a) == len(hap_b) == len(coords)):
         raise ValueError("hap_a, hap_b, and coords must have equal length")
 
@@ -120,12 +124,12 @@ def discover_cpgs(
 
 
 def _cpg_touches_snp(hit: CpgHit, snp_pos: int) -> bool:
-    """True if SNP sits on the C or G of this dyad."""
+    """True if SNP sits on the C or G of the given CpG dinucleotide."""
     return snp_pos == hit.start or snp_pos == hit.end - 1
 
 
 def _stagger_snp_positions(hits: list[CpgHit], snp_positions: list[int]) -> set[int]:
-    """SNP positions in overlapping but non-identical cross-haplotype CpG dyads."""
+    """SNP positions in overlapping but non-identical cross-haplotype CpGs."""
     stagger: set[int] = set()
     a_hits = [h for h in hits if h.hap == "A"]
     b_hits = [h for h in hits if h.hap == "B"]

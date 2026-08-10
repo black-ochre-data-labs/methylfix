@@ -2,16 +2,8 @@
 
 import polars as pl
 
+from .constants import CPG_IMPACT_COLS
 from .overlap import overlap_cpg_sets
-
-CPG_IMPACT_COLS = [
-    "chrom",
-    "start",
-    "end",
-    "classification",
-    "de_novo",
-    "offset_cpg",
-]
 
 
 def populate_cpg_forming_info(snps: pl.DataFrame) -> pl.DataFrame:
@@ -91,7 +83,7 @@ def reconcile_cpg_annotations(
         )
     )
 
-    # Hom: Get CpGs created/destroyed by 1/1 SNPs (ignore shared)
+    # Hom: Get CpGs created/destroyed by hom SNPs (ignore shared)
     shared, hom_destroy, hom_create = overlap_cpg_sets(cpgs[0], cpgs[1])
     hom_create = hom_create.with_columns(pl.lit(True).alias("hom_created"))
 

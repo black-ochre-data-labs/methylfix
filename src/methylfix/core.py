@@ -1,3 +1,5 @@
+"""'Pipeline' commands used by ``methylfix``."""
+
 from pathlib import Path
 
 from loguru import logger
@@ -52,7 +54,7 @@ def run_methylfix(
 
     hom, het, het_c = partition_variants(vcf_df)
 
-    # Hom into reference + re-index CpG positions
+    # Hom into reference
     mod_ref_file = outdir / f"{prefix}_{ref.name.split('.')[0]}.fa"
     sub_hom(ref=ref_file, snps=hom, chromosomes=chrom_list, dest=mod_ref_file)
 
@@ -68,7 +70,7 @@ def run_methylfix(
     het_c, het_c_cpgs_classified = process_consecutive_het(het_c, mod_ref_file, cpgs_df)
 
     # Reconcile CpGs (destroyed_cpgs are 'lost' relative to reference)
-    #   (annotated_cpgs, destroyed_cpgs, shared_cpgs)
+    #   - returns: tuple(annotated_cpgs, destroyed_cpgs, shared_cpgs)
     cpgs = reconcile_cpg_annotations(
         cpgs_df, het_cpgs_classified, het_c_cpgs_classified, chrom_list
     )

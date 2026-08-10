@@ -12,7 +12,7 @@ def snps_in_cpg(
     cpgs: pl.DataFrame,
     consecutive: bool = False,
 ):
-    """Label which SNPs are 'in' and 'out' of CpGs."""
+    """Label which SNPs are ``in`` and ``out`` of CpGs."""
     ovl = (
         cast(pl.DataFrame, overlap(snps, cpgs, output_type="polars.DataFrame"))
         .filter(
@@ -46,16 +46,16 @@ def snps_in_cpg(
 
 
 def overlap_cpg_sets(a: pl.DataFrame, b: pl.DataFrame) -> tuple[pl.DataFrame, ...]:
-    """ """
+    """Find CpG overlaps (and unique CpGs) between two CpG dataframes."""
     # Identical positions
     shared = a.join(b, on=["chrom", "start", "end"], how="inner")
 
-    # In A not in B
+    # In A, not in B
     cpg_a = a.join(
         shared, on=["chrom", "start", "end"], how="anti"
     )  # Destroyed in sample
 
-    # In B not in A
+    # In B, not in A
     cpg_b = b.join(
         shared, on=["chrom", "start", "end"], how="anti"
     )  # Created in sample

@@ -31,12 +31,8 @@ def print_run_summary(
     het_c: pl.DataFrame,
     annotated_cpgs: pl.DataFrame,
     hom_destroy: pl.DataFrame,
-    *,
-    vcf_records_total: int | None = None,
 ) -> None:
     """Print SNP and CpG summary for a completed methylfix run."""
-
-    # used_snps = hom.height + het.height + het_c.height
     het_snps = (
         pl.concat([het.select(COL_SELECT), het_c.select(COL_SELECT)], how="vertical")
         if het_c.height
