@@ -55,7 +55,8 @@ def classify_het(snps: pl.DataFrame) -> pl.DataFrame:
 
     bad = out.filter(pl.col("classification") == "check")
     if bad.height:
-        raise ValueError(f"{bad.height} het SNP(s) matched no defined branch:\n{bad}")
+        with pl.Config(tbl_cols=-1, tbl_rows=bad.height):
+            raise ValueError(f"{bad.height} het SNP(s) matched no defined branch:\n{bad}")
 
     logger.info("[classify_het] OK")
     return out
