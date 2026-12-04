@@ -225,6 +225,18 @@ def vcf_to_polars(vcf: str, sample: str | None, chromosomes: list[str]) -> pl.Da
             pl.col("GT").str.contains(r"\|").alias("phased"),
             pl.col("GT").str.replace_all(r"\|", "/").alias("_gt_norm"),
         )
+        # Selecting only columns we need. Avoids issues where qual == null
+        # and stuffs up later joins
+        .select(
+            "chrom",
+            "start",
+            "end",
+            "ref",
+            "alt",
+            "GT",
+            "phased",
+            "_gt_norm",
+        )
         .collect()
     )
 
@@ -368,7 +380,16 @@ def sub_het(
     ``modified`` reference genome.
     """
     # Format SNP dataframes to key columns
-    col_keys = ["chrom", "start", "end", "ref", "alt", "in_cpg", "classification", "edit_base"]
+    col_keys = [
+        "chrom",
+        "start",
+        "end",
+        "ref",
+        "alt",
+        "in_cpg",
+        "classification",
+        "edit_base",
+    ]
 
     # Need to add 'edit_base' column to standalone hets (only computed for c_hets)
     het = snps_het.select(col_keys[:-1]).with_columns(
@@ -389,7 +410,6 @@ def sub_het(
     snps = pl.concat([het, het_c]).with_columns(
         pl.col("chrom").cast(pl.Enum(chromosomes))
     )
-
 
     to_edit = snps.filter(pl.col("edit_base").is_not_null()).with_columns(
         pl.col("edit_base").alias("new_base")
@@ -446,7 +466,7 @@ def sub_het(
 
 def write_cpg_tsv(cpgs: tuple[pl.DataFrame, ...], prefix: str, outdir: Path):
     """
-    Write TSV file of all CpGs. Zero-based half-open coordinates. Ostensibly a 
+    Write TSV file of all CpGs. Zero-based half-open coordinates. Ostensibly a
     BED file with extra columns.
     """
     out = outdir / f"{prefix}.all_cpgs.tsv.gz"
